@@ -1,0 +1,90 @@
+name: Personal Aurora
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 * * *'
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/jedace07/aurora-personal
+
+concurrency:
+  group: personal-aurora
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'jedace07/aurora-personal' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hastd/free-disk-space@68572aeaadb7f76bd408246328e95926323402b5 # v0.1.2
+        with:
+          skip-if-available: '45'
+      - name: Build and lint
+        run: |
+          sudo podman build --pull=always --network=host \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.title=Personal Aurora NVIDIA Open" \
+            -t "$IMAGE:$GITHUB_RUN_ID" .
+      - name: Publish candidate
+        id: publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          sudo podman push --authfile "$HOME/.docker/config.json" \
+            --digestfile "$RUNNER_TEMP/digest" "$IMAGE:$GITHUB_RUN_ID"
+          echo "digest=$(cat "$RUNNER_TEMP/digest")" >> "$GITHUB_OUTPUT"
+
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: aurora-signing
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Sign and verify the GitHub workflow identity
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          cosign sign --yes "$IMAGE@$DIGEST"
+          cosign verify --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$IMAGE@$DIGEST"
+      - name: Add a signature compatible with rpm-ostree and bootc
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.AURORA_SIGNING_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.AURORA_SIGNING_PASSWORD }}
+        run: |
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY --new-bundle-format=false \
+            --use-signing-config=false "$IMAGE@$DIGEST"
+      - name: Verify the bootc signature before promoting stable
+        run: |
+          cosign verify --new-bundle-format=false --key signing/aurora.pub "$IMAGE@$DIGEST"
+          skopeo copy --preserve-digests --authfile "$HOME/.docker/config.json" \
+            "docker://$IMAGE@$DIGEST" "docker://$IMAGE:stable"
+          echo "Published $IMAGE:stable at $DIGEST" >> "$GITHUB_STEP_SUMMARY"
