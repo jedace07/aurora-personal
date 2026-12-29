@@ -1,9 +1,11 @@
+ARG BASE_IMAGE=ghcr.io/ublue-os/aurora:stable
+
 FROM scratch AS ctx
 COPY build.sh /build.sh
 COPY signing /signing
 COPY system_files /system_files
 
-FROM ghcr.io/ublue-os/aurora-nvidia-open:stable
+FROM ${BASE_IMAGE}
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \

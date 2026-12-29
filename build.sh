@@ -15,9 +15,18 @@ for package in "${mesa[@]}"; do
     graphics+=("$package-$mesa_evr.x86_64" "$package-$mesa_evr.i686")
 done
 
-# Match the installed NVIDIA userspace and kernel module. Never upgrade them for Steam.
-nv_evr=$(evr nvidia-driver-libs.x86_64)
-graphics+=("nvidia-driver-libs-$nv_evr.i686" "nvidia-driver-common-$nv_evr.i686")
+# Match the installed NVIDIA userspace and kernel module when present. Never upgrade them for Steam.
+has_nvidia=0
+dnf_repo_args=(--enable-repo=fedora-multimedia)
+if rpm -q nvidia-driver-libs.x86_64 >/dev/null 2>&1; then
+    has_nvidia=1
+    nv_evr=$(evr nvidia-driver-libs.x86_64)
+    graphics+=("nvidia-driver-libs-$nv_evr.i686" "nvidia-driver-common-$nv_evr.i686")
+    dnf_repo_args=(
+        "--enable-repo=fedora-multimedia,fedora-nvidia"
+        "--setopt=fedora-nvidia.includepkgs=nvidia-driver-libs.i686,nvidia-driver-common.i686"
+    )
+fi
 
 mkdir -p /etc/yum.repos.d
 cat > /etc/yum.repos.d/personal-build.repo <<'REPOS'
@@ -40,8 +49,7 @@ REPOS
 test -L /opt
 mv -T /opt /opt.aurora
 mkdir /opt
-dnf5 -y --enable-repo=fedora-multimedia,fedora-nvidia \
-    --setopt=fedora-nvidia.includepkgs=nvidia-driver-libs.i686,nvidia-driver-common.i686 \
+dnf5 -y "${dnf_repo_args[@]}" \
     --setopt=install_weak_deps=False install \
     "${graphics[@]}" vulkan-loader.i686 steam brave-origin micro run0edit
 mkdir -p /usr/lib/opt
@@ -57,18 +65,27 @@ if rpm -q vim-enhanced && rpm -e --test vim-enhanced; then
 fi
 
 # Preserve Aurora's NVIDIA Open driver selection after the Mesa update.
-rm -f /usr/share/vulkan/icd.d/nouveau_icd.*.json
+if (( has_nvidia )); then
+    rm -f /usr/share/vulkan/icd.d/nouveau_icd.*.json
+fi
+
 cp -R --no-preserve=ownership /ctx/system_files/. /
 kwriteconfig6 --file /etc/xdg/kdeglobals --group General --key BrowserApplication brave-origin.desktop
 
 # Keep build-time state out of the bootc deployment.
 rm -rf /run/dnf /run/setrans /var/lib/dnf/repos
 
-for package in "${mesa[@]}" nvidia-driver-libs nvidia-driver-common; do
+check_multilib=("${mesa[@]}")
+if (( has_nvidia )); then
+    check_multilib+=(nvidia-driver-libs nvidia-driver-common)
+fi
+for package in "${check_multilib[@]}"; do
     rpm -q "$package.x86_64" "$package.i686"
     test "$(evr "$package.x86_64")" = "$(evr "$package.i686")"
 done
-test "$(evr nvidia-driver-libs.x86_64)" = "$nv_evr"
+if (( has_nvidia )); then
+    test "$(evr nvidia-driver-libs.x86_64)" = "$nv_evr"
+fi
 test "$(evr mesa-libOpenCL.x86_64)" = "$mesa_evr"
 rpm -q steam brave-origin micro run0edit OpenCL-ICD-Loader intel-opencl pocl mesa-libOpenCL
 test -s /etc/OpenCL/vendors/rusticl.icd
