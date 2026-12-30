@@ -83,6 +83,7 @@ cp -R --no-preserve=ownership /ctx/system_files/. /
 kwriteconfig6 --file /etc/xdg/kdeglobals --group General --key BrowserApplication brave-origin.desktop
 desktop-file-edit --set-icon=aurora-update /usr/share/applications/io.github.rfrench3.bazzite-updater.desktop
 cp /usr/share/icons/hicolor/scalable/apps/aurora-update.svg /usr/share/icons/hicolor/scalable/apps/io.github.rfrench3.bazzite-updater.svg
+rm -f /usr/share/applications/dev.getaurora.system-update.desktop
 
 # Keep build-time state out of the bootc deployment.
 rm -rf /run/dnf /run/setrans /var/lib/dnf/repos
@@ -106,6 +107,8 @@ test -x /usr/lib/opt/brave.com/brave-origin/brave-origin
 test -x "$(cat /etc/run0edit/editor.conf)"
 test -x /usr/bin/run0edit
 test -f /usr/share/applications/brave-origin.desktop
+test -f /usr/share/applications/io.github.rfrench3.bazzite-updater.desktop
+test ! -e /usr/share/applications/dev.getaurora.system-update.desktop
 test -x /usr/libexec/uupd-update
 test -s /usr/share/bazzite-updater/config.ini
 test -s /usr/share/bazzite-updater/KAboutData_OS.json
