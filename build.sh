@@ -52,6 +52,16 @@ mkdir /opt
 dnf5 -y "${dnf_repo_args[@]}" \
     --setopt=install_weak_deps=False install \
     "${graphics[@]}" vulkan-loader.i686 steam brave-origin micro run0edit
+
+# Pull Aurora testing's graphical updater and cardwire from Terra.
+terra_actions=(--action install bazzite-updater cardwire-gui)
+for pkg in switcheroo-control kcm_ublue; do
+    if rpm -q "$pkg" >/dev/null 2>&1; then
+        terra_actions+=(--action remove "$pkg")
+    fi
+done
+dnf5 -y 'do' --enable-repo=terra --from-repo=terra "${terra_actions[@]}"
+
 mkdir -p /usr/lib/opt
 mv -T /opt/brave.com /usr/lib/opt/brave.com
 rmdir /opt
@@ -71,6 +81,8 @@ fi
 
 cp -R --no-preserve=ownership /ctx/system_files/. /
 kwriteconfig6 --file /etc/xdg/kdeglobals --group General --key BrowserApplication brave-origin.desktop
+desktop-file-edit --set-icon=aurora-update /usr/share/applications/io.github.rfrench3.bazzite-updater.desktop
+cp /usr/share/icons/hicolor/scalable/apps/aurora-update.svg /usr/share/icons/hicolor/scalable/apps/io.github.rfrench3.bazzite-updater.svg
 
 # Keep build-time state out of the bootc deployment.
 rm -rf /run/dnf /run/setrans /var/lib/dnf/repos
@@ -87,14 +99,19 @@ if (( has_nvidia )); then
     test "$(evr nvidia-driver-libs.x86_64)" = "$nv_evr"
 fi
 test "$(evr mesa-libOpenCL.x86_64)" = "$mesa_evr"
-rpm -q steam brave-origin micro run0edit OpenCL-ICD-Loader intel-opencl pocl mesa-libOpenCL
+rpm -q steam brave-origin micro run0edit OpenCL-ICD-Loader intel-opencl pocl mesa-libOpenCL bazzite-updater cardwire cardwire-gui
 test -s /etc/OpenCL/vendors/rusticl.icd
 test -e /usr/lib64/libRusticlOpenCL.so.1
 test -x /usr/lib/opt/brave.com/brave-origin/brave-origin
 test -x "$(cat /etc/run0edit/editor.conf)"
 test -x /usr/bin/run0edit
 test -f /usr/share/applications/brave-origin.desktop
-systemctl enable flatpak-preinstall.service
+test -x /usr/libexec/uupd-update
+test -s /usr/share/bazzite-updater/config.ini
+test -s /usr/share/bazzite-updater/KAboutData_OS.json
+test -s /usr/share/bazzite-updater/rebase-targets.json
+systemctl enable flatpak-preinstall.service cardwired.service
+systemctl is-enabled cardwired.service >/dev/null
 bash /ctx/signing/install.sh
 test -s /usr/share/flatpak/remotes.d/flatpark.flatpakrepo
 test -s /usr/share/flatpak/preinstall.d/pdfcraft.preinstall

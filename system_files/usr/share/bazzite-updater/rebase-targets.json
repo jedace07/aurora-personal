@@ -1,0 +1,42 @@
+[
+    {
+        "url": "ghcr.io/jedace07",
+        "images": [
+            {
+                "name": "aurora-personal",
+                "features": ["Personal Aurora"],
+                "tags": ["stable"]
+            },
+            {
+                "name": "aurora-nvidia-personal",
+                "features": ["Personal Aurora", "Nvidia (RTX-Series/GTX 16xx) HW Support"],
+                "tags": ["stable"]
+            }
+        ]
+    },
+    {
+        "url": "ghcr.io/ublue-os",
+        "images": [
+            {
+                "name": "aurora",
+                "features": ["Aurora"],
+                "tags": ["stable", "testing"]
+            },
+            {
+                "name": "aurora-dx",
+                "features": ["Developer Experience"],
+                "tags": ["stable", "testing"]
+            },
+            {
+                "name": "aurora-nvidia-open",
+                "features": ["Aurora", "Nvidia (RTX-Series/GTX 16xx) HW Support"],
+                "tags": ["stable", "testing"]
+            },
+            {
+                "name": "aurora-dx-nvidia-open",
+                "features": ["Nvidia (RTX-Series/GTX 16xx) HW Support", "Developer Experience"],
+                "tags": ["stable", "testing"]
+            }
+        ]
+    }
+]

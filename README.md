@@ -14,10 +14,11 @@ Both variants include:
 - Rusticl alongside Aurora's Intel, NVIDIA (on the NVIDIA image) and CPU OpenCL implementations.
 - micro for terminal editing and run0edit. Nano and vi remain available.
 - FlatPark as a system remote and PdfCraft as the default PDF application. Aurora's Flatpak preinstall service downloads PdfCraft on boot with network access.
+- Aurora `:testing`'s graphical updater (`bazzite-updater`, configured with personal + upstream rebase targets) and `cardwire-gui` (`cardwired.service` replacing `switcheroo-control`).
 
 ## Updates
 
-The [workflow](.github/workflows/build.yml) builds both variants in parallel on changes to `main`, on manual dispatch and daily at 06:23 UTC (2:23 AM AST, ahead of `uupd.timer`). Each variant signs and promotes independently, so a driver mismatch on NVIDIA won't block non-NVIDIA updates.
+The [workflow](.github/workflows/build.yml) builds both variants in parallel on changes to `main`, on manual dispatch and weekly on Tuesdays at 06:23 UTC (2:23 AM AST, matching upstream Aurora `stable`'s weekly schedule ahead of `uupd.timer`). Each variant signs and promotes independently, so a driver mismatch on NVIDIA won't block non-NVIDIA updates.
 
 The [build script](build.sh) takes both Mesa architectures and Rusticl from the same Negativo17 release. On the NVIDIA variant, the 32-bit NVIDIA packages must match Aurora's installed driver; if that version is missing, the build fails and the previous stable image stays available.
 
