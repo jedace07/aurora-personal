@@ -4,6 +4,7 @@ FROM scratch AS ctx
 COPY build.sh /build.sh
 COPY signing /signing
 COPY system_files /system_files
+COPY updater_config /updater_config
 
 FROM ${BASE_IMAGE}
 

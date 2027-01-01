@@ -53,8 +53,13 @@ dnf5 -y "${dnf_repo_args[@]}" \
     --setopt=install_weak_deps=False install \
     "${graphics[@]}" vulkan-loader.i686 steam brave-origin micro run0edit
 
-# Pull Aurora testing's graphical updater and cardwire from Terra.
-terra_actions=(--action install bazzite-updater cardwire-gui)
+# Pull Aurora testing's graphical updater (bazzite-updater -> teal-updater) and cardwire from Terra.
+if grep -qx teal-updater < <(dnf5 -y -q --repo=terra repoquery --available --latest-limit=1 --qf '%{name}\n' teal-updater.x86_64); then
+    updater_pkg=teal-updater
+else
+    updater_pkg=bazzite-updater
+fi
+terra_actions=(--action install "$updater_pkg" cardwire-gui)
 for pkg in switcheroo-control kcm_ublue; do
     if rpm -q "$pkg" >/dev/null 2>&1; then
         terra_actions+=(--action remove "$pkg")
@@ -80,9 +85,11 @@ if (( has_nvidia )); then
 fi
 
 cp -R --no-preserve=ownership /ctx/system_files/. /
+install -d -m 0755 "/usr/share/${updater_pkg}"
+install -m 0644 -t "/usr/share/${updater_pkg}" /ctx/updater_config/*
 kwriteconfig6 --file /etc/xdg/kdeglobals --group General --key BrowserApplication brave-origin.desktop
-desktop-file-edit --set-icon=aurora-update /usr/share/applications/io.github.rfrench3.bazzite-updater.desktop
-cp /usr/share/icons/hicolor/scalable/apps/aurora-update.svg /usr/share/icons/hicolor/scalable/apps/io.github.rfrench3.bazzite-updater.svg
+desktop-file-edit --set-icon=aurora-update "/usr/share/applications/io.github.rfrench3.${updater_pkg}.desktop"
+cp /usr/share/icons/hicolor/scalable/apps/aurora-update.svg "/usr/share/icons/hicolor/scalable/apps/io.github.rfrench3.${updater_pkg}.svg"
 rm -f /usr/share/applications/dev.getaurora.system-update.desktop
 
 # Keep build-time state out of the bootc deployment.
@@ -100,19 +107,19 @@ if (( has_nvidia )); then
     test "$(evr nvidia-driver-libs.x86_64)" = "$nv_evr"
 fi
 test "$(evr mesa-libOpenCL.x86_64)" = "$mesa_evr"
-rpm -q steam brave-origin micro run0edit OpenCL-ICD-Loader intel-opencl pocl mesa-libOpenCL bazzite-updater cardwire cardwire-gui
+rpm -q steam brave-origin micro run0edit OpenCL-ICD-Loader intel-opencl pocl mesa-libOpenCL "$updater_pkg" cardwire cardwire-gui
 test -s /etc/OpenCL/vendors/rusticl.icd
 test -e /usr/lib64/libRusticlOpenCL.so.1
 test -x /usr/lib/opt/brave.com/brave-origin/brave-origin
 test -x "$(cat /etc/run0edit/editor.conf)"
 test -x /usr/bin/run0edit
 test -f /usr/share/applications/brave-origin.desktop
-test -f /usr/share/applications/io.github.rfrench3.bazzite-updater.desktop
+test -f "/usr/share/applications/io.github.rfrench3.${updater_pkg}.desktop"
 test ! -e /usr/share/applications/dev.getaurora.system-update.desktop
 test -x /usr/libexec/uupd-update
-test -s /usr/share/bazzite-updater/config.ini
-test -s /usr/share/bazzite-updater/KAboutData_OS.json
-test -s /usr/share/bazzite-updater/rebase-targets.json
+test -s "/usr/share/${updater_pkg}/config.ini"
+test -s "/usr/share/${updater_pkg}/KAboutData_OS.json"
+test -s "/usr/share/${updater_pkg}/rebase-targets.json"
 systemctl enable flatpak-preinstall.service cardwired.service
 systemctl is-enabled cardwired.service >/dev/null
 bash /ctx/signing/install.sh

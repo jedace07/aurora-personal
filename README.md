@@ -14,7 +14,7 @@ Both variants include:
 - Rusticl alongside Aurora's Intel, NVIDIA (on the NVIDIA image) and CPU OpenCL implementations.
 - micro for terminal editing and run0edit. Nano and vi remain available.
 - FlatPark as a system remote and PdfCraft as the default PDF application. Aurora's Flatpak preinstall service downloads PdfCraft on boot with network access.
-- Aurora `:testing`'s graphical updater (`bazzite-updater`, configured with personal + upstream rebase targets) and `cardwire-gui` (`cardwired.service` replacing `switcheroo-control`).
+- Aurora `:testing`'s graphical updater (`teal-updater`, falling back to `bazzite-updater` until Terra publishes the rename, configured with personal + upstream rebase targets) and `cardwire-gui` (`cardwired.service` replacing `switcheroo-control`).
 
 ## Updates
 
